@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/auth";
-import { verifyTelegramBot } from "../services/telegram";
+import { verifyTelegramBot, verifyTelegramChannel } from "../services/telegram";
 
 export const integrationsRouter = Router();
 integrationsRouter.use(requireAuth);
@@ -45,9 +45,11 @@ integrationsRouter.post("/telegram", async (req, res) => {
 
   let botUsername: string;
   try {
-    botUsername = (await verifyTelegramBot(parsed.data.botToken)).username;
+    const bot = await verifyTelegramBot(parsed.data.botToken);
+    await verifyTelegramChannel(parsed.data.botToken, parsed.data.channelId, bot.id);
+    botUsername = bot.username;
   } catch (err) {
-    return res.status(400).json({ error: "Не удалось проверить токен бота: " + (err instanceof Error ? err.message : String(err)) });
+    return res.status(400).json({ error: "Не удалось проверить Telegram-канал: " + (err instanceof Error ? err.message : String(err)) });
   }
 
   const config = { botToken: parsed.data.botToken, channelId: parsed.data.channelId, botUsername };

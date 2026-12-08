@@ -25,9 +25,26 @@ async function callTelegramApi<T>(botToken: string, method: string, payload?: Re
 // Проверка токена при подключении канала в Настройках — getMe не требует прав в
 // конкретном чате, просто подтверждает, что токен валиден и возвращает имя бота для
 // отображения (чтобы администратор видел, какого именно бота он подключил).
-export async function verifyTelegramBot(botToken: string): Promise<{ username: string }> {
-  const me = await callTelegramApi<{ username?: string }>(botToken, "getMe");
-  return { username: me.username || "" };
+export async function verifyTelegramBot(botToken: string): Promise<{ id: number; username: string }> {
+  const me = await callTelegramApi<{ id: number; username?: string }>(botToken, "getMe");
+  return { id: me.id, username: me.username || "" };
+}
+
+// Одного getMe недостаточно: токен может быть валидным, но бот не добавлен
+// в нужный канал. Проверяем сам чат и права именно этого бота до сохранения
+// интеграции, чтобы кнопка публикации не ломалась позже.
+export async function verifyTelegramChannel(botToken: string, channelId: string, botId: number): Promise<void> {
+  await callTelegramApi(botToken, "getChat", { chat_id: channelId });
+  const member = await callTelegramApi<{ status: string; can_post_messages?: boolean }>(
+    botToken,
+    "getChatMember",
+    { chat_id: channelId, user_id: botId }
+  );
+
+  const isAdmin = member.status === "administrator" || member.status === "creator";
+  if (!isAdmin || (member.status === "administrator" && member.can_post_messages === false)) {
+    throw new Error("бот не является администратором канала с правом публикации сообщений");
+  }
 }
 
 export async function sendTelegramMessage(botToken: string, channelId: string, text: string): Promise<void> {

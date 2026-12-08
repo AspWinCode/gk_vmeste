@@ -57,7 +57,7 @@
     var visible = state.ideas.filter(matchesFilters);
 
     if (state.ideas.length === 0) {
-      body.innerHTML = '<tr><td colspan="5" class="footer-note">Темы появятся здесь сами после обработки записей в Транскрибаторе-референте.</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="footer-note">Готовые посты появятся здесь сами после обработки записей в Транскрибаторе-референте.</td></tr>';
       return;
     }
     if (visible.length === 0) {
