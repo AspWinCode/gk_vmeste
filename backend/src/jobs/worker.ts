@@ -81,11 +81,17 @@ const worker = new Worker<TranscriptionJobData>(
       // откатывать уже готовый результат транскрибации в FAILED — контент-план необязателен,
       // расшифровка нет.
       try {
-        const ideas = await generateContentIdeas(transcription.fullText);
-        if (ideas.length > 0) {
-          await prisma.contentIdea.createMany({
-            data: ideas.map((i) => ({ title: i.title, topic: i.topic, jobId })),
-          });
+        for (const author of ["ARKADY", "ALEXANDER"] as const) {
+          try {
+            const ideas = await generateContentIdeas(transcription.fullText, author);
+            if (ideas.length > 0) {
+              await prisma.contentIdea.createMany({
+                data: ideas.map((i) => ({ title: i.title, topic: i.topic, jobId, author })),
+              });
+            }
+          } catch (err) {
+            console.error(`[worker] job ${job.id}: СММ ${author}:`, err);
+          }
         }
       } catch (err) {
         console.error(`[worker] job ${job.id}: не удалось сгенерировать контент-план:`, err instanceof Error ? err.message : err);

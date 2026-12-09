@@ -32,6 +32,7 @@ integrationsRouter.get("/", async (_req, res) => {
 });
 
 const telegramSchema = z.object({
+  author: z.enum(["ARKADY", "ALEXANDER"]).default("ARKADY"),
   botToken: z.string().min(10, "Похоже, это не токен бота"),
   channelId: z.string().min(1, "Укажите ID или @username канала"),
 });
@@ -53,18 +54,20 @@ integrationsRouter.post("/telegram", async (req, res) => {
   }
 
   const config = { botToken: parsed.data.botToken, channelId: parsed.data.channelId, botUsername };
+  const type = parsed.data.author === "ALEXANDER" ? "TELEGRAM_ALEXANDER" : "TELEGRAM";
   await prisma.integration.upsert({
-    where: { type: "TELEGRAM" },
-    create: { type: "TELEGRAM", config },
+    where: { type },
+    create: { type, config },
     update: { config },
   });
 
-  res.status(201).json({ type: "TELEGRAM", channelId: config.channelId, botUsername, botTokenMasked: maskToken(config.botToken) });
+  res.status(201).json({ type, channelId: config.channelId, botUsername, botTokenMasked: maskToken(config.botToken) });
 });
 
 // DELETE /api/integrations/:type — отключить канал (например, чтобы переподключить
 // с другим ботом/токеном).
 integrationsRouter.delete("/:type", async (req, res) => {
+  if (!["TELEGRAM", "TELEGRAM_ALEXANDER"].includes(req.params.type.toUpperCase())) return res.status(400).json({ error: "Неизвестная интеграция" });
   await prisma.integration.deleteMany({ where: { type: req.params.type.toUpperCase() } });
   res.status(204).end();
 });

@@ -10,8 +10,11 @@ contentIdeasRouter.use(requireAuth);
 // GET /api/content-ideas — контент-план СММщика: темы постов/рилсов, которые Claude
 // извлёк из расшифровок встреч (см. generateContentIdeas в services/claude.ts,
 // заполняется воркером после обработки каждой записи).
-contentIdeasRouter.get("/", async (_req, res) => {
+contentIdeasRouter.get("/", async (req, res) => {
+  const author = req.query.author;
+  if (author !== undefined && author !== "ARKADY" && author !== "ALEXANDER") return res.status(400).json({ error: "Неизвестный автор" });
   const ideas = await prisma.contentIdea.findMany({
+    where: author ? { author } : undefined,
     orderBy: { createdAt: "desc" },
     include: { job: { select: { id: true, audioFileName: true, subject: true, createdAt: true } } },
   });
@@ -42,7 +45,8 @@ contentIdeasRouter.post("/:id/publish", async (req, res) => {
   const idea = await prisma.contentIdea.findUnique({ where: { id: req.params.id } });
   if (!idea) return res.status(404).json({ error: "Тема не найдена" });
 
-  const integration = await prisma.integration.findUnique({ where: { type: "TELEGRAM" } });
+  const integrationType = idea.author === "ALEXANDER" ? "TELEGRAM_ALEXANDER" : "TELEGRAM";
+  const integration = await prisma.integration.findUnique({ where: { type: integrationType } });
   if (!integration) return res.status(409).json({ error: "Telegram не подключён — настройте канал в Настройках → Интеграции." });
 
   const config = integration.config as { botToken: string; channelId: string };
@@ -50,6 +54,7 @@ contentIdeasRouter.post("/:id/publish", async (req, res) => {
   // заголовке/тексте случайно встретится "_"/"*"/другой спецсимвол разметки, который
   // никто не экранировал; обычный текст работает всегда.
   const text = `${idea.title}\n\n${idea.topic}`;
+  if (text.length > 4096) return res.status(400).json({ error: "Пост превышает лимит Telegram (4096 символов)" });
   try {
     await sendTelegramMessage(config.botToken, config.channelId, text);
   } catch (err) {

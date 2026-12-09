@@ -174,20 +174,20 @@ model TranscriptionJob {
 model ContentIdea {
   id        String   @id @default(cuid())
   title     String
-  topic     String // "о чём рассказать"
+  topic     String // готовый текст поста; имя поля сохранено для совместимости
   published Boolean  @default(false)
+  author    String   @default("ARKADY") // ARKADY | ALEXANDER
 
   job       TranscriptionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
   jobId     String
 
   createdAt DateTime @default(now())
+
+  @@index([author, createdAt])
 }
 
-// Подключённые каналы для автопубликации из СММщика. Один аккаунт на всех (см.
-// комментарий у "СММщик Админа" в index.html) — поэтому одна запись на тип канала,
-// а не привязка к конкретному пользователю. config хранит то, что нужно конкретному
-// каналу для публикации (у Telegram — botToken/channelId/botUsername); под Instagram
-// позже заведётся второй type со своим набором полей в том же config.
+// Каналы по автору: TELEGRAM (Аркадий, совместим с существующей записью),
+// TELEGRAM_ALEXANDER (Александр). Instagram потребует отдельной интеграции.
 model Integration {
   id        String   @id @default(cuid())
   type      String   @unique // "TELEGRAM" (позже — "INSTAGRAM")

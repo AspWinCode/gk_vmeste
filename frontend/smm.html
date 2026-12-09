@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>СММщик Админа — Вместе AI</title>
+  <title>СММ — Вместе AI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -22,7 +22,8 @@
         <a class="nav-item" href="assistants.html" data-nav-id="assistants"><div class="nav-left"><div class="dot" style="background:#003DA5"></div><span class="text">Каталог ассистентов</span></div><span class="count">9</span></a>
         <a class="nav-item" href="finance.html" data-nav-id="finance"><div class="nav-left"><div class="dot" style="background:#00ACA0"></div><span class="text">Финансовый аналитик</span></div></a>
         <a class="nav-item" href="transcriber.html" data-nav-id="transcriber"><div class="nav-left"><div class="dot" style="background:#F2CA00"></div><span class="text">Транскрибатор-референт</span></div></a>
-        <a class="nav-item" href="smm.html" data-nav-id="smm"><div class="nav-left"><div class="dot" style="background:#E6007E"></div><span class="text">СММщик Админа</span></div></a>
+        <a class="nav-item" href="smm.html?author=ARKADY" data-nav-id="smm"><div class="nav-left"><div class="dot" style="background:#E6007E"></div><span class="text">СММщик Аркадия</span></div></a>
+        <a class="nav-item" href="smm.html?author=ALEXANDER" data-nav-id="smm"><div class="nav-left"><div class="dot" style="background:#E6007E"></div><span class="text">СММщик Александра</span></div></a>
       </div>
       <div class="nav-group">
         <div class="nav-label">Контроль и мониторинг</div>
@@ -56,8 +57,9 @@
         <section class="panel hero">
           <div>
             <div class="eyebrow">Экран ассистента</div>
-            <h1>СММщик Админа</h1>
-            <p class="lead">Контент-план для соцсетей — темы постов и рилсов, которые ассистент находит в расшифровках встреч, звонков и совещаний.</p>
+            <h1 id="smmTitle">СММщик Аркадия</h1>
+            <div class="filters" id="authorFilters"><button class="filter active" data-author="ARKADY">Аркадий</button><button class="filter" data-author="ALEXANDER">Александр</button></div>
+            <p class="lead">Готовые Telegram-посты из расшифровок встреч. Для каждого автора — свои темы, подача и канал. Instagram пока не подключён.</p>
           </div>
           <div class="summary">
             <div class="summary-item"><strong id="statTotal">—</strong><span>тем всего</span></div>

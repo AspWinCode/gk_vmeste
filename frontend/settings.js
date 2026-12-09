@@ -224,11 +224,12 @@
   async function loadIntegrations() {
     var statusEl = document.getElementById("telegramStatus");
     var disconnectBtn = document.getElementById("telegramDisconnectBtn");
+    var type = document.getElementById("telegramAuthor").value === "ALEXANDER" ? "TELEGRAM_ALEXANDER" : "TELEGRAM";
     try {
       var res = await Auth.apiFetch("/integrations");
       if (!res.ok) throw new Error("bad status");
       var integrations = await res.json();
-      var telegram = integrations.find(function (i) { return i.type === "TELEGRAM"; });
+      var telegram = integrations.find(function (i) { return i.type === type; });
       if (telegram) {
         statusEl.textContent = "Подключён: @" + telegram.botUsername + " → " + telegram.channelId + " (" + telegram.botTokenMasked + ")";
         statusEl.className = "footer-note";
@@ -251,6 +252,7 @@
       errorBox.style.display = "none";
       var submitBtn = telegramForm.querySelector("button[type=submit]");
       var payload = {
+        author: document.getElementById("telegramAuthor").value,
         botToken: document.getElementById("telegramBotToken").value.trim(),
         channelId: document.getElementById("telegramChannelId").value.trim(),
       };
@@ -260,7 +262,7 @@
         var res = await Auth.apiFetch("/integrations/telegram", { method: "POST", body: payload });
         var data = await res.json();
         if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : JSON.stringify(data.error) || "Не удалось подключить канал");
-        telegramForm.reset();
+        document.getElementById("telegramBotToken").value = "";
         loadIntegrations();
       } catch (err) {
         errorBox.textContent = err.message;
@@ -273,10 +275,12 @@
   }
 
   var telegramDisconnectBtn = document.getElementById("telegramDisconnectBtn");
+  document.getElementById("telegramAuthor").addEventListener("change", loadIntegrations);
   if (telegramDisconnectBtn) {
     telegramDisconnectBtn.addEventListener("click", async function () {
       if (!confirm("Отключить Telegram-канал? Автопубликация из СММщика перестанет работать, пока не подключите заново.")) return;
-      await Auth.apiFetch("/integrations/TELEGRAM", { method: "DELETE" });
+      var type = document.getElementById("telegramAuthor").value === "ALEXANDER" ? "TELEGRAM_ALEXANDER" : "TELEGRAM";
+      await Auth.apiFetch("/integrations/" + type, { method: "DELETE" });
       loadIntegrations();
     });
   }

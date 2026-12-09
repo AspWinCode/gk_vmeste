@@ -1,6 +1,18 @@
 (function () {
   var esc = window.escHtml; // общий хелпер, см. util.js
-  var state = { ideas: [], filter: "", query: "", telegramConnected: false };
+  var author = new URLSearchParams(location.search).get("author") === "ALEXANDER" ? "ALEXANDER" : "ARKADY";
+  var state = { ideas: [], filter: "", query: "", telegramConnected: false, author: author };
+  function integrationType() { return state.author === "ARKADY" ? "TELEGRAM" : "TELEGRAM_ALEXANDER"; }
+  function setAuthor(author) {
+    state.author = author;
+    state.telegramConnected = false;
+    document.getElementById("smmTitle").textContent = "СММщик " + (author === "ARKADY" ? "Аркадия" : "Александра");
+    document.querySelectorAll("#authorFilters .filter").forEach(function (b) { b.classList.toggle("active", b.dataset.author === author); });
+    history.replaceState(null, "", "smm.html?author=" + author);
+    state.ideas = [];
+    document.getElementById("ideasTableBody").innerHTML = '<tr><td colspan="5" class="footer-note">Загрузка...</td></tr>';
+    loadTelegramStatus().then(loadIdeas);
+  }
 
   function showApiWarning(show) {
     var box = document.getElementById("apiWarning");
@@ -18,21 +30,26 @@
   // чтобы кнопка "Опубликовать" сразу показывала актуальное состояние, а не узнавала
   // об отсутствии канала только после клика и ошибки от backend.
   async function loadTelegramStatus() {
+    var requestedAuthor = state.author;
     try {
       var res = await Auth.apiFetch("/integrations");
       if (!res.ok) return;
       var integrations = await res.json();
-      state.telegramConnected = integrations.some(function (i) { return i.type === "TELEGRAM"; });
+      if (state.author === requestedAuthor) state.telegramConnected = integrations.some(function (i) { return i.type === integrationType(); });
     } catch (e) {}
   }
 
   async function loadIdeas() {
+    var requestedAuthor = state.author;
     try {
-      var res = await Auth.apiFetch("/content-ideas");
+      var res = await Auth.apiFetch("/content-ideas?author=" + requestedAuthor);
       if (!res.ok) throw new Error("bad status " + res.status);
-      state.ideas = await res.json();
+      var ideas = await res.json();
+      if (requestedAuthor !== state.author) return;
+      state.ideas = ideas;
       showApiWarning(false);
     } catch (e) {
+      if (requestedAuthor !== state.author) return;
       showApiWarning(true);
       return;
     }
@@ -112,7 +129,7 @@
         var id = btn.getAttribute("data-publish-id");
         var idea = state.ideas.find(function (i) { return i.id === id; });
         if (!idea) return;
-        if (!confirm('Опубликовать тему «' + idea.title + '» в подключённый Telegram-канал прямо сейчас?')) return;
+        if (!confirm('Опубликовать пост «' + idea.title + '» в Telegram-канал ' + (state.author === "ARKADY" ? "Аркадия" : "Александра") + '?')) return;
         btn.disabled = true;
         btn.textContent = "Публикуем...";
         try {
@@ -146,5 +163,8 @@
     renderTable();
   });
 
-  loadTelegramStatus().then(loadIdeas);
+  document.querySelectorAll("#authorFilters .filter").forEach(function (btn) {
+    btn.addEventListener("click", function () { setAuthor(btn.dataset.author); });
+  });
+  setAuthor(author);
 })();

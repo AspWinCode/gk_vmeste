@@ -22,7 +22,8 @@
         <a class="nav-item" href="assistants.html" data-nav-id="assistants"><div class="nav-left"><div class="dot" style="background:#003DA5"></div><span class="text">Каталог ассистентов</span></div><span class="count">9</span></a>
         <a class="nav-item" href="finance.html" data-nav-id="finance"><div class="nav-left"><div class="dot" style="background:#00ACA0"></div><span class="text">Финансовый аналитик</span></div></a>
         <a class="nav-item" href="transcriber.html" data-nav-id="transcriber"><div class="nav-left"><div class="dot" style="background:#F2CA00"></div><span class="text">Транскрибатор-референт</span></div></a>
-        <a class="nav-item" href="smm.html" data-nav-id="smm"><div class="nav-left"><div class="dot" style="background:#E6007E"></div><span class="text">СММщик Админа</span></div></a>
+        <a class="nav-item" href="smm.html?author=ARKADY" data-nav-id="smm"><div class="nav-left"><div class="dot" style="background:#E6007E"></div><span class="text">СММщик Аркадия</span></div></a>
+        <a class="nav-item" href="smm.html?author=ALEXANDER" data-nav-id="smm"><div class="nav-left"><div class="dot" style="background:#E6007E"></div><span class="text">СММщик Александра</span></div></a>
       </div>
       <div class="nav-group">
         <div class="nav-label">Контроль и мониторинг</div>
@@ -100,16 +101,17 @@
 
         <section class="panel section">
           <div class="section-head">
-            <div><h2>Интеграции</h2><p>Каналы для автопубликации из СММщика (см. «СММщик Админа»)</p></div>
+            <div><h2>Интеграции</h2><p>Отдельные Telegram-каналы для Аркадия и Александра. Instagram пока не подключён.</p></div>
           </div>
           <div class="row-card" style="align-items:center">
             <div style="min-width:0">
-              <strong>Telegram-канал</strong>
+              <strong>Telegram-канал автора</strong>
               <span id="telegramStatus">Загрузка...</span>
             </div>
             <button type="button" class="btn btn-secondary" id="telegramDisconnectBtn" style="display:none">Отключить</button>
           </div>
           <form id="telegramForm" class="form-grid" style="margin-top:14px">
+            <div class="field"><label>Автор</label><select class="input" id="telegramAuthor"><option value="ARKADY">Аркадий</option><option value="ALEXANDER">Александр</option></select></div>
             <div class="field">
               <label>Токен бота</label>
               <input class="input" id="telegramBotToken" placeholder="123456:AA...получите у @BotFather" autocomplete="off" />
