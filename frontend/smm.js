@@ -1,11 +1,12 @@
 (function () {
   var esc = window.escHtml; // общий хелпер, см. util.js
   var author = new URLSearchParams(location.search).get("author") === "ALEXANDER" ? "ALEXANDER" : "ARKADY";
-  var state = { ideas: [], filter: "", query: "", telegramConnected: false, author: author };
+  var state = { ideas: [], filter: "", query: "", telegramConnected: false, instagramConnected: false, author: author };
   function integrationType() { return state.author === "ARKADY" ? "TELEGRAM" : "TELEGRAM_ALEXANDER"; }
   function setAuthor(author) {
     state.author = author;
     state.telegramConnected = false;
+    state.instagramConnected = false;
     document.getElementById("smmTitle").textContent = "СММщик " + (author === "ARKADY" ? "Аркадия" : "Александра");
     document.querySelectorAll("#authorFilters .filter").forEach(function (b) { b.classList.toggle("active", b.dataset.author === author); });
     history.replaceState(null, "", "smm.html?author=" + author);
@@ -35,7 +36,10 @@
       var res = await Auth.apiFetch("/integrations");
       if (!res.ok) return;
       var integrations = await res.json();
-      if (state.author === requestedAuthor) state.telegramConnected = integrations.some(function (i) { return i.type === integrationType(); });
+      if (state.author === requestedAuthor) {
+        state.telegramConnected = integrations.some(function (i) { return i.type === integrationType(); });
+        state.instagramConnected = integrations.some(function (i) { return i.type === (state.author === "ALEXANDER" ? "INSTAGRAM_ALEXANDER" : "INSTAGRAM"); });
+      }
     } catch (e) {}
   }
 
@@ -86,10 +90,10 @@
       var source = idea.job
         ? esc(idea.job.subject || idea.job.audioFileName) + '<br/><span class="footer-note">' + fmtDate(idea.job.createdAt) + "</span>"
         : "—";
-      var publishBtn = state.telegramConnected
+      var publishBtn = (state.telegramConnected || state.instagramConnected)
         ? '<button type="button" class="btn btn-secondary btn-sm" data-publish-id="' + idea.id + '">' +
-          (idea.published ? "Опубликовать ещё раз" : "Опубликовать") + "</button>"
-        : '<span class="footer-note">Подключите Telegram в Настройках</span>';
+          "Опубликовать" + "</button>"
+        : '<span class="footer-note">Подключите площадку в Настройках</span>';
       return (
         "<tr" + (idea.published ? ' style="opacity:.6"' : "") + ">" +
         "<td><strong>" + esc(idea.title) + "</strong></td>" +
@@ -133,26 +137,48 @@
         var id = btn.getAttribute("data-publish-id");
         var idea = state.ideas.find(function (i) { return i.id === id; });
         if (!idea) return;
-        if (!confirm('Опубликовать пост «' + idea.title + '» в Telegram-канал ' + (state.author === "ARKADY" ? "Аркадия" : "Александра") + '?')) return;
-        btn.disabled = true;
-        btn.textContent = "Публикуем...";
-        try {
-          var res = await Auth.apiFetch("/content-ideas/" + id + "/publish", { method: "POST" });
-          var data = await res.json();
-          if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : JSON.stringify(data.error) || "Не удалось опубликовать");
-          idea.published = true;
-          var published = state.ideas.filter(function (i) { return i.published; }).length;
-          document.getElementById("statPending").textContent = state.ideas.length - published;
-          document.getElementById("statPublished").textContent = published;
-          renderTable();
-        } catch (e) {
-          alert(e.message);
-          btn.disabled = false;
-          btn.textContent = idea.published ? "Опубликовать ещё раз" : "Опубликовать";
-        }
+        openPublish(idea);
       });
     });
   }
+
+  var socialDialog = document.getElementById("publishDialog"), socialIdea = null;
+  function openPublish(idea) {
+    socialIdea = idea;
+    var sent = idea.publication || {};
+    var tg = document.getElementById("publishTelegram"), ig = document.getElementById("publishInstagram");
+    tg.disabled = !state.telegramConnected || !!(sent.telegram && sent.telegram.sent);
+    ig.disabled = !state.instagramConnected || !!(sent.instagram && sent.instagram.sent) || !idea.images.length;
+    tg.checked = !tg.disabled; ig.checked = !ig.disabled;
+    document.getElementById("publishTitle").textContent = idea.title;
+    document.getElementById("publishResult").textContent =
+      (sent.telegram && sent.telegram.sent ? "Telegram уже опубликован. " : "") +
+      (sent.instagram && sent.instagram.sent ? "Instagram уже опубликован." : "");
+    socialDialog.showModal();
+  }
+  document.getElementById("closePublish").onclick = function () { socialDialog.close(); };
+  document.getElementById("confirmPublish").onclick = async function () {
+    var button = this, result = document.getElementById("publishResult"), destinations = [];
+    if (document.getElementById("publishTelegram").checked) destinations.push("telegram");
+    if (document.getElementById("publishInstagram").checked) destinations.push("instagram");
+    if (!destinations.length) { result.textContent = "Выберите доступную площадку."; return; }
+    button.disabled = true; result.textContent = "Публикуем...";
+    try {
+      var res = await Auth.apiFetch("/content-ideas/" + socialIdea.id + "/publish-social", { method: "POST", body: { destinations: destinations } });
+      var data = await res.json();
+      if (!res.ok) throw Error(data.error || "Ошибка публикации");
+      socialIdea.publication = data.publication;
+      socialIdea.published = Object.values(data.publication).some(function (p) { return p.sent; });
+      result.textContent = destinations.map(function (d) {
+        return (d === "telegram" ? "Telegram" : "Instagram") + " — " + (data.errors[d] || "опубликовано");
+      }).join(" · ");
+      document.getElementById("publishTelegram").disabled = !!(data.publication.telegram && data.publication.telegram.sent) || !state.telegramConnected;
+      document.getElementById("publishInstagram").disabled = !!(data.publication.instagram && data.publication.instagram.sent) || !state.instagramConnected || !socialIdea.images.length;
+      document.getElementById("publishTelegram").checked = false;
+      document.getElementById("publishInstagram").checked = false;
+      await loadIdeas();
+    } catch (e) { result.textContent = e.message; } finally { button.disabled = false; }
+  };
 
   var dialog = document.getElementById("postEditor");
   var editor = document.getElementById("editBody");

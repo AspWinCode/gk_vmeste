@@ -244,6 +244,43 @@
     }
   }
 
+  async function loadInstagram() {
+    var status = document.getElementById("instagramStatus");
+    var button = document.getElementById("instagramDisconnect");
+    var type = document.getElementById("instagramAuthor").value === "ALEXANDER" ? "INSTAGRAM_ALEXANDER" : "INSTAGRAM";
+    try {
+      var res = await Auth.apiFetch("/integrations");
+      if (!res.ok) throw Error();
+      var row = (await res.json()).find(function (i) { return i.type === type; });
+      status.textContent = row ? "Подключён: @" + row.username : "Не подключён";
+      button.style.display = row ? "" : "none";
+      button.hidden = !row;
+    } catch (e) { status.textContent = "Не удалось загрузить статус"; }
+  }
+  document.getElementById("instagramAuthor").addEventListener("change", loadInstagram);
+  document.getElementById("instagramForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var error = document.getElementById("instagramError");
+    var button = this.querySelector("button");
+    button.disabled = true; error.textContent = "Проверяем аккаунт...";
+    try {
+      var res = await Auth.apiFetch("/integrations/instagram", { method: "POST", body: {
+        author: document.getElementById("instagramAuthor").value,
+        accessToken: document.getElementById("instagramToken").value.trim()
+      }});
+      var data = await res.json();
+      if (!res.ok) throw Error(data.error || "Ошибка подключения");
+      document.getElementById("instagramToken").value = "";
+      error.textContent = ""; await loadInstagram();
+    } catch (e) { error.textContent = e.message; } finally { button.disabled = false; }
+  });
+  document.getElementById("instagramDisconnect").addEventListener("click", async function () {
+    if (!confirm("Отключить Instagram?")) return;
+    var type = document.getElementById("instagramAuthor").value === "ALEXANDER" ? "INSTAGRAM_ALEXANDER" : "INSTAGRAM";
+    await Auth.apiFetch("/integrations/" + type, { method: "DELETE" });
+    loadInstagram();
+  });
+
   var telegramForm = document.getElementById("telegramForm");
   if (telegramForm) {
     telegramForm.addEventListener("submit", async function (e) {
@@ -292,4 +329,5 @@
   loadContacts();
   loadTranscripts();
   loadIntegrations();
+  loadInstagram();
 })();

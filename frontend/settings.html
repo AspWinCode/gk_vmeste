@@ -101,7 +101,7 @@
 
         <section class="panel section">
           <div class="section-head">
-            <div><h2>Интеграции</h2><p>Отдельные Telegram-каналы для Аркадия и Александра. Instagram пока не подключён.</p></div>
+            <div><h2>Интеграции</h2><p>Подключение Telegram и Instagram для каждого автора.</p></div>
           </div>
           <div class="row-card" style="align-items:center">
             <div style="min-width:0">
@@ -131,6 +131,17 @@
               <li>Укажите здесь токен и @username канала (или его числовой ID, если канал приватный) и нажмите «Подключить».</li>
             </ol>
           </details>
+          <div class="row-card" style="margin-top:24px">
+            <div><strong>Instagram автора</strong><span id="instagramStatus">Загрузка...</span></div>
+            <button type="button" class="btn btn-secondary" id="instagramDisconnect" hidden>Отключить</button>
+          </div>
+          <form id="instagramForm" class="form-grid" style="margin-top:14px">
+            <div class="field"><label>Автор</label><select class="input" id="instagramAuthor"><option value="ARKADY">Аркадий</option><option value="ALEXANDER">Александр</option></select></div>
+            <div class="field"><label>Токен Instagram API</label><input class="input" id="instagramToken" type="password" autocomplete="off" required /></div>
+            <button type="submit" class="btn btn-primary" style="grid-column:1/-1">Подключить Instagram</button>
+            <div id="instagramError" role="alert" class="footer-note"></div>
+          </form>
+          <p class="footer-note">Нужен профессиональный аккаунт и токен Instagram Login с разрешениями instagram_business_basic и instagram_business_content_publishing.</p>
         </section>
 
         <section class="panel section">

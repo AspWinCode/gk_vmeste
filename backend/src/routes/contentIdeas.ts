@@ -5,6 +5,7 @@ import sanitizeHtml from "sanitize-html";
 import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/auth";
 import { sendTelegramMessage, sendTelegramPhotos } from "../services/telegram";
+import { publishInstagram, signedImageUrl } from "../services/instagram";
 
 export const contentIdeasRouter = Router();
 contentIdeasRouter.use(requireAuth);
@@ -61,7 +62,51 @@ contentIdeasRouter.patch("/:id", async (req, res) => {
   res.json(idea);
 });
 
-// POST /api/content-ideas/:id/publish — кнопка "Опубликовать" в таблице контент-плана.
+const publishing = new Set<string>();
+contentIdeasRouter.post("/:id/publish-social", async (req, res) => {
+  const parsed = z.object({ destinations: z.array(z.enum(["telegram", "instagram"])).min(1).max(2) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Выберите площадки" });
+  const id = req.params.id;
+  if (publishing.has(id)) return res.status(409).json({ error: "Публикация уже выполняется" });
+  publishing.add(id);
+  try {
+    const idea = await prisma.contentIdea.findUnique({ where: { id } });
+    if (!idea) return res.status(404).json({ error: "Пост не найден" });
+    const publication = { ...(idea.publication as Record<string, { sent: boolean; mediaId?: string }>) };
+    const errors: Record<string, string> = {};
+    for (const destination of new Set(parsed.data.destinations)) {
+      if (publication[destination]?.sent) continue;
+      try {
+        const type = (destination === "telegram" ? "TELEGRAM" : "INSTAGRAM") + (idea.author === "ALEXANDER" ? "_ALEXANDER" : "");
+        const integration = await prisma.integration.findUnique({ where: { type } });
+        if (!integration) throw new Error("Площадка не подключена в настройках");
+        const plain = `${idea.title}\n\n${idea.topic}`;
+        let mediaId: string | undefined;
+        if (destination === "instagram") {
+          const config = integration.config as { accessToken: string; userId: string; username: string };
+          mediaId = await publishInstagram(config, idea.images.map((_, index) => signedImageUrl(id, index)), plain);
+        } else {
+          const config = integration.config as { botToken: string; channelId: string };
+          const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          const body = idea.richHtml ? sanitizeHtml(idea.richHtml.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div)>/gi, "\n"), {
+            allowedTags: ["b", "i", "u", "s", "code", "pre", "a"], allowedAttributes: { a: ["href"] }, allowedSchemes: ["https", "http", "tg"],
+          }).trim() : escape(idea.topic);
+          const html = `${escape(idea.title)}\n\n${body}`;
+          if (plain.length > 4096) throw new Error("Пост превышает лимит Telegram");
+          if (idea.images.length) await sendTelegramPhotos(config.botToken, config.channelId, idea.images, html);
+          else await sendTelegramMessage(config.botToken, config.channelId, html, true);
+        }
+        publication[destination] = { sent: true, ...(mediaId ? { mediaId } : {}) };
+        await prisma.contentIdea.update({ where: { id }, data: { publication, published: true } });
+      } catch (err) {
+        errors[destination] = err instanceof Error ? err.message : "Ошибка публикации";
+      }
+    }
+    return res.json({ publication, errors });
+  } finally { publishing.delete(id); }
+});
+
+// POST /api/content-ideas/:id/publish — прежняя кнопка Telegram.
 // Только Telegram пока (см. Integration.type) — Instagram Graph API требует картинку/видео
 // на каждый пост, а тема контент-плана сейчас это просто заголовок+текст.
 contentIdeasRouter.post("/:id/publish", async (req, res) => {

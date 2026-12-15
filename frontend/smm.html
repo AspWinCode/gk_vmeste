@@ -88,6 +88,15 @@
       </main>
     </div>
   </div>
+  <dialog id="publishDialog" class="panel post-editor">
+    <h2>Публикация поста</h2>
+    <p id="publishTitle"></p>
+    <p><label><input type="checkbox" id="publishTelegram" /> Telegram</label></p>
+    <p><label><input type="checkbox" id="publishInstagram" /> Instagram</label></p>
+    <p class="footer-note">Для Instagram нужна хотя бы одна фотография. Оформление подписи передаётся обычным текстом.</p>
+    <div id="publishResult" role="status" class="footer-note"></div>
+    <div class="inline-actions"><button class="btn btn-primary" id="confirmPublish">Опубликовать</button><button class="btn btn-secondary" id="closePublish">Закрыть</button></div>
+  </dialog>
   <dialog id="postEditor" class="panel post-editor">
     <h2>Редактирование поста</h2>
     <label>Заголовок <input class="input" id="editTitle" maxlength="180" /></label>

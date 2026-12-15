@@ -21,6 +21,7 @@ import { usersRouter } from "./routes/users";
 import { contactsRouter } from "./routes/contacts";
 import { contentIdeasRouter } from "./routes/contentIdeas";
 import { integrationsRouter } from "./routes/integrations";
+import { instagramMediaRouter } from "./routes/instagramMedia";
 
 const app = express();
 
@@ -47,6 +48,7 @@ app.use("/api/users", usersRouter);
 app.use("/api/contacts", contactsRouter);
 app.use("/api/content-ideas", contentIdeasRouter);
 app.use("/api/integrations", integrationsRouter);
+app.use("/api/instagram-media", instagramMediaRouter);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);

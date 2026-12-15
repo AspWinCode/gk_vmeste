@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/auth";
 import { verifyTelegramBot, verifyTelegramChannel } from "../services/telegram";
+import { verifyInstagram } from "../services/instagram";
 
 export const integrationsRouter = Router();
 integrationsRouter.use(requireAuth);
@@ -26,9 +27,26 @@ integrationsRouter.get("/", async (_req, res) => {
         channelId: config.channelId,
         botUsername: config.botUsername,
         botTokenMasked: config.botToken ? maskToken(config.botToken) : undefined,
+        username: config.username,
       };
     })
   );
+});
+
+integrationsRouter.post("/instagram", async (req, res) => {
+  const parsed = z.object({
+    author: z.enum(["ARKADY", "ALEXANDER"]),
+    accessToken: z.string().min(20),
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Укажите автора и токен Instagram" });
+  try {
+    const config = await verifyInstagram(parsed.data.accessToken);
+    const type = parsed.data.author === "ALEXANDER" ? "INSTAGRAM_ALEXANDER" : "INSTAGRAM";
+    await prisma.integration.upsert({ where: { type }, create: { type, config }, update: { config } });
+    res.status(201).json({ type, username: config.username });
+  } catch (err) {
+    res.status(400).json({ error: "Не удалось подключить Instagram: " + (err instanceof Error ? err.message : "ошибка API") });
+  }
 });
 
 const telegramSchema = z.object({
@@ -67,7 +85,7 @@ integrationsRouter.post("/telegram", async (req, res) => {
 // DELETE /api/integrations/:type — отключить канал (например, чтобы переподключить
 // с другим ботом/токеном).
 integrationsRouter.delete("/:type", async (req, res) => {
-  if (!["TELEGRAM", "TELEGRAM_ALEXANDER"].includes(req.params.type.toUpperCase())) return res.status(400).json({ error: "Неизвестная интеграция" });
+  if (!["TELEGRAM", "TELEGRAM_ALEXANDER", "INSTAGRAM", "INSTAGRAM_ALEXANDER"].includes(req.params.type.toUpperCase())) return res.status(400).json({ error: "Неизвестная интеграция" });
   await prisma.integration.deleteMany({ where: { type: req.params.type.toUpperCase() } });
   res.status(204).end();
 });

@@ -177,6 +177,7 @@ model ContentIdea {
   topic     String // готовый текст поста; имя поля сохранено для совместимости
   richHtml  String?
   images    String[] @default([])
+  publication Json @default("{}")
   published Boolean  @default(false)
   author    String   @default("ARKADY") // ARKADY | ALEXANDER
 
