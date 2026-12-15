@@ -22,6 +22,10 @@ services:
     restart: unless-stopped
 
   api:
+    # На этом VPS основной DNS-адрес Telegram API недоступен. TLS по-прежнему
+    # проверяется для api.telegram.org. Адрес проверен запросом getMe с VPS.
+    extra_hosts:
+      - "api.telegram.org:149.154.167.220"
     build:
       context: ./backend
     restart: unless-stopped
@@ -36,6 +40,8 @@ services:
       - vmeste_uploads:/app/uploads
 
   worker:
+    extra_hosts:
+      - "api.telegram.org:149.154.167.220"
     build:
       context: ./backend
     restart: unless-stopped
