@@ -93,14 +93,18 @@
       return (
         "<tr" + (idea.published ? ' style="opacity:.6"' : "") + ">" +
         "<td><strong>" + esc(idea.title) + "</strong></td>" +
-        "<td>" + esc(idea.topic) + "</td>" +
+        '<td style="white-space:pre-wrap">' + esc(idea.topic) + (idea.images && idea.images.length ? '<br>📷 ' + idea.images.length : '') + "</td>" +
         "<td>" + source + "</td>" +
-        "<td>" + publishBtn + "</td>" +
+        '<td><button class="btn btn-secondary btn-sm" data-edit-id="' + idea.id + '">Редактировать</button> ' + publishBtn + "</td>" +
         '<td><input type="checkbox" data-idea-id="' + idea.id + '"' + (idea.published ? " checked" : "") +
         ' style="width:18px;height:18px;accent-color:var(--color-primary);cursor:pointer" aria-label="Отметить выложенным" /></td>' +
         "</tr>"
       );
     }).join("");
+
+    body.querySelectorAll("[data-edit-id]").forEach(function (btn) {
+      btn.addEventListener("click", function () { openEditor(btn.dataset.editId); });
+    });
 
     Array.prototype.forEach.call(body.querySelectorAll("[data-idea-id]"), function (cb) {
       cb.addEventListener("change", async function () {
@@ -149,6 +153,76 @@
       });
     });
   }
+
+  var dialog = document.getElementById("postEditor");
+  var editor = document.getElementById("editBody");
+  var images = [], editingId = null, savedRange = null;
+  function renderImages() {
+    var box = document.getElementById("editImages");
+    box.replaceChildren();
+    images.forEach(function (src, index) {
+      var item = document.createElement("div"), img = document.createElement("img"), remove = document.createElement("button");
+      img.src = src; remove.type = "button"; remove.textContent = "Удалить";
+      remove.onclick = function () { images.splice(index, 1); renderImages(); };
+      item.append(img, remove); box.append(item);
+    });
+  }
+  function openEditor(id) {
+    var idea = state.ideas.find(function (i) { return i.id === id; });
+    if (!idea) return;
+    editingId = id; images = (idea.images || []).slice(); savedRange = null;
+    document.getElementById("editTitle").value = idea.title;
+    if (idea.richHtml) editor.innerHTML = idea.richHtml; else editor.textContent = idea.topic;
+    document.getElementById("editError").textContent = "";
+    renderImages(); dialog.showModal();
+  }
+  async function addImage(file) {
+    var error = document.getElementById("editError");
+    if (!file) return;
+    if (images.length >= 5 || file.size > 5 * 1024 * 1024) { error.textContent = "Максимум 5 фото по 5 МБ"; return; }
+    var form = new FormData(); form.append("image", file);
+    try {
+      var res = await Auth.apiFetch("/content-ideas/image", { method: "POST", body: form });
+      var data = await res.json(); if (!res.ok) throw Error(data.error || "Ошибка загрузки");
+      if (images.length < 5) { images.push(data.image); renderImages(); } error.textContent = "";
+    } catch (e) { error.textContent = e.message; }
+  }
+  document.getElementById("editorTools").addEventListener("mousedown", function (e) {
+    if (e.target.closest("button")) { var selection = window.getSelection(); if (selection.rangeCount && editor.contains(selection.anchorNode)) savedRange = selection.getRangeAt(0).cloneRange(); e.preventDefault(); }
+  });
+  function restoreSelection() {
+    editor.focus(); var selection = window.getSelection();
+    if (savedRange && editor.contains(savedRange.commonAncestorContainer)) { selection.removeAllRanges(); selection.addRange(savedRange); }
+  }
+  document.querySelectorAll("[data-cmd]").forEach(function (btn) { btn.onclick = function () { restoreSelection(); document.execCommand(btn.dataset.cmd); }; });
+  document.getElementById("editEmoji").onclick = function () {
+    var emoji = prompt("Введите или вставьте смайлик", "😊");
+    if (emoji) { restoreSelection(); document.execCommand("insertText", false, emoji); }
+  };
+  document.getElementById("editLink").onclick = function () {
+    var url = prompt("Адрес ссылки (https://)");
+    if (url && /^https?:\/\//i.test(url)) { restoreSelection(); document.execCommand("createLink", false, url); }
+  };
+  document.getElementById("editImage").onclick = function () { document.getElementById("imageFile").click(); };
+  document.getElementById("imageFile").onchange = function (e) { addImage(e.target.files[0]); e.target.value = ""; };
+  dialog.addEventListener("paste", function (e) {
+    if (!editor.contains(e.target)) return;
+    e.preventDefault();
+    var files = Array.from(e.clipboardData.files).filter(function (f) { return f.type.startsWith("image/"); });
+    if (files.length) files.forEach(addImage);
+    else if (editor.contains(e.target)) document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+  });
+  document.getElementById("closeEditor").onclick = function () { dialog.close(); };
+  document.getElementById("savePost").onclick = async function () {
+    var btn = this, error = document.getElementById("editError"); btn.disabled = true;
+    try {
+      var res = await Auth.apiFetch("/content-ideas/" + editingId, { method: "PATCH", body: {
+        title: document.getElementById("editTitle").value, topic: editor.innerText, richHtml: editor.innerHTML, images: images
+      }});
+      var data = await res.json(); if (!res.ok) throw Error(typeof data.error === "string" ? data.error : "Проверьте длину и содержимое поста");
+      dialog.close(); await loadIdeas();
+    } catch (e) { error.textContent = e.message; } finally { btn.disabled = false; }
+  };
 
   Array.prototype.forEach.call(document.querySelectorAll("#statusFilters .filter"), function (btn) {
     btn.addEventListener("click", function () {

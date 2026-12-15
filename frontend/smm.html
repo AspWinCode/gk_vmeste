@@ -88,6 +88,25 @@
       </main>
     </div>
   </div>
+  <dialog id="postEditor" class="panel post-editor">
+    <h2>Редактирование поста</h2>
+    <label>Заголовок <input class="input" id="editTitle" maxlength="180" /></label>
+    <div class="editor-tools" id="editorTools">
+      <button type="button" data-cmd="bold"><b>Ж</b></button>
+      <button type="button" data-cmd="italic"><i>К</i></button>
+      <button type="button" data-cmd="underline"><u>Ч</u></button>
+      <button type="button" data-cmd="strikeThrough"><s>С</s></button>
+      <button type="button" id="editLink">Ссылка</button>
+      <button type="button" id="editEmoji">😊</button>
+      <button type="button" id="editImage">Добавить фото</button>
+      <input type="file" id="imageFile" accept="image/png,image/jpeg,image/webp" hidden />
+    </div>
+    <div id="editBody" contenteditable="true" role="textbox" aria-label="Текст поста" class="edit-body"></div>
+    <p class="footer-note">Можно вставить картинку через Ctrl+V. До 5 фото по 5 МБ.</p>
+    <div id="editImages" class="edit-images"></div>
+    <div id="editError" class="footer-note" role="alert"></div>
+    <div class="inline-actions"><button class="btn btn-primary" id="savePost">Сохранить</button><button class="btn btn-secondary" id="closeEditor">Отмена</button></div>
+  </dialog>
   <script src="config.js"></script>
   <script src="util.js"></script>
   <script src="prefs.js"></script>

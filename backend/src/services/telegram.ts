@@ -47,6 +47,32 @@ export async function verifyTelegramChannel(botToken: string, channelId: string,
   }
 }
 
-export async function sendTelegramMessage(botToken: string, channelId: string, text: string): Promise<void> {
-  await callTelegramApi(botToken, "sendMessage", { chat_id: channelId, text });
+export async function sendTelegramMessage(botToken: string, channelId: string, text: string, html = false): Promise<void> {
+  await callTelegramApi(botToken, "sendMessage", { chat_id: channelId, text, ...(html ? { parse_mode: "HTML" } : {}) });
+}
+
+export async function sendTelegramPhotos(botToken: string, channelId: string, images: string[], html: string): Promise<void> {
+  const form = new FormData();
+  form.append("chat_id", channelId);
+  images.forEach((image, index) => {
+    const match = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(image);
+    if (!match) throw new Error("Некорректное изображение");
+    const bytes = Buffer.from(match[2], "base64");
+    form.append(`photo${index}`, new Blob([new Uint8Array(bytes)], { type: match[1] }), `photo${index}.${match[1].split("/")[1]}`);
+  });
+  // Подпись Telegram ограничена 1024 символами. Длинный текст отправляем отдельно.
+  const caption = html.length <= 1024 ? html : undefined;
+  let method: string;
+  if (images.length === 1) {
+    method = "sendPhoto";
+    form.append("photo", "attach://photo0");
+    if (caption) { form.append("caption", caption); form.append("parse_mode", "HTML"); }
+  } else {
+    method = "sendMediaGroup";
+    form.append("media", JSON.stringify(images.map((_, index) => ({ type: "photo", media: `attach://photo${index}`, ...(index === 0 && caption ? { caption, parse_mode: "HTML" } : {}) }))));
+  }
+  const response = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, { method: "POST", body: form });
+  const data = await response.json() as TelegramApiResponse<unknown>;
+  if (!data.ok) throw new Error(data.description || "Telegram не принял изображения");
+  if (!caption) await sendTelegramMessage(botToken, channelId, html, true);
 }

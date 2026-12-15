@@ -1,8 +1,10 @@
 import { Router } from "express";
 import { z } from "zod";
+import multer from "multer";
+import sanitizeHtml from "sanitize-html";
 import { prisma } from "../lib/prisma";
 import { requireAuth } from "../middleware/auth";
-import { sendTelegramMessage } from "../services/telegram";
+import { sendTelegramMessage, sendTelegramPhotos } from "../services/telegram";
 
 export const contentIdeasRouter = Router();
 contentIdeasRouter.use(requireAuth);
@@ -21,7 +23,24 @@ contentIdeasRouter.get("/", async (req, res) => {
   res.json(ideas);
 });
 
-const updateSchema = z.object({ published: z.boolean() });
+const updateSchema = z.object({
+  published: z.boolean().optional(),
+  title: z.string().trim().min(1).max(180).optional(),
+  topic: z.string().trim().min(1).max(3500).optional(),
+  richHtml: z.string().max(20000).optional(),
+  images: z.array(z.string().regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/).max(7000000)).max(5).optional(),
+});
+
+const imageUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
+contentIdeasRouter.post("/image", imageUpload.single("image"), (req, res) => {
+  const b = req.file?.buffer;
+  if (!b) return res.status(400).json({ error: "Выберите изображение" });
+  const mime = b.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? "png"
+    : b[0] === 255 && b[1] === 216 && b[2] === 255 ? "jpeg"
+    : b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP" ? "webp" : null;
+  if (!mime) return res.status(400).json({ error: "Поддерживаются PNG, JPEG и WebP" });
+  res.json({ image: `data:image/${mime};base64,${b.toString("base64")}` });
+});
 
 // PATCH /api/content-ideas/:id — чекбокс "выложили" в таблице контент-плана.
 contentIdeasRouter.patch("/:id", async (req, res) => {
@@ -33,7 +52,11 @@ contentIdeasRouter.patch("/:id", async (req, res) => {
 
   const idea = await prisma.contentIdea.update({
     where: { id: req.params.id },
-    data: { published: parsed.data.published },
+    data: { ...parsed.data, richHtml: parsed.data.richHtml === undefined ? undefined : sanitizeHtml(parsed.data.richHtml, {
+      allowedTags: ["b", "strong", "i", "em", "u", "s", "strike", "del", "code", "pre", "a", "br", "p", "div"],
+      allowedAttributes: { a: ["href"] }, allowedSchemes: ["https", "http", "tg"],
+      transformTags: { strong: "b", em: "i", strike: "s", del: "s" },
+    }) },
   });
   res.json(idea);
 });
@@ -53,10 +76,16 @@ contentIdeasRouter.post("/:id/publish", async (req, res) => {
   // Без markdown-разметки намеренно — parse_mode у Telegram валит весь запрос, если в
   // заголовке/тексте случайно встретится "_"/"*"/другой спецсимвол разметки, который
   // никто не экранировал; обычный текст работает всегда.
-  const text = `${idea.title}\n\n${idea.topic}`;
-  if (text.length > 4096) return res.status(400).json({ error: "Пост превышает лимит Telegram (4096 символов)" });
+  const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  // Telegram не поддерживает p/div/br в HTML. Преобразуем их в переносы строк.
+  const body = idea.richHtml ? sanitizeHtml(idea.richHtml.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div)>/gi, "\n"), {
+    allowedTags: ["b", "i", "u", "s", "code", "pre", "a"], allowedAttributes: { a: ["href"] }, allowedSchemes: ["https", "http", "tg"],
+  }).trim() : escape(idea.topic);
+  const text = `${escape(idea.title)}\n\n${body}`;
+  if ((idea.title + "\n\n" + idea.topic).length > 4096) return res.status(400).json({ error: "Пост превышает лимит Telegram" });
   try {
-    await sendTelegramMessage(config.botToken, config.channelId, text);
+    if (idea.images.length) await sendTelegramPhotos(config.botToken, config.channelId, idea.images, text);
+    else await sendTelegramMessage(config.botToken, config.channelId, text, true);
   } catch (err) {
     return res.status(502).json({ error: "Не удалось отправить в Telegram: " + (err instanceof Error ? err.message : String(err)) });
   }

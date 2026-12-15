@@ -313,3 +313,9 @@ summary strong{display:inline}
   .mini-metrics{grid-template-columns:1fr}
   .form-grid{grid-template-columns:1fr}
 }
+.post-editor { width: min(700px, 94vw); max-height: 90vh; overflow: auto; margin: auto; color: var(--color-text); background: var(--color-surface); }
+.post-editor::backdrop { background: #0008; }
+.post-editor label, .editor-tools, .edit-images { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.editor-tools button { border: 1px solid var(--color-border); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.edit-body { min-height: 220px; border: 1px solid var(--color-border); border-radius: 8px; padding: 12px; white-space: pre-wrap; }
+.edit-images img { width: 100px; height: 75px; object-fit: cover; }

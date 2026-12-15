@@ -25,6 +25,7 @@ import { integrationsRouter } from "./routes/integrations";
 const app = express();
 
 app.use(cors());
+app.use("/api/content-ideas", express.json({ limit: "36mb" }));
 app.use(express.json());
 
 app.get("/api/health", (_req, res) => res.json({ status: "ok" }));

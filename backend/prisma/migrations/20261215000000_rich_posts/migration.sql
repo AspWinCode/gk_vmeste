@@ -1,0 +1,1 @@
+ALTER TABLE "ContentIdea" ADD COLUMN "richHtml" TEXT, ADD COLUMN "images" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
