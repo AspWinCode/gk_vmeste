@@ -96,7 +96,7 @@
         : '<span class="footer-note">Подключите площадку в Настройках</span>';
       return (
         "<tr" + (idea.published ? ' style="opacity:.6"' : "") + ">" +
-        "<td><strong>" + esc(idea.title) + "</strong></td>" +
+        '<td><button type="button" class="post-title-button" title="Редактировать заголовок" data-edit-id="' + idea.id + '">' + esc(idea.title) + ' ✎</button></td>'  +
         '<td style="white-space:pre-wrap">' + esc(idea.topic) + (idea.images && idea.images.length ? '<br>📷 ' + idea.images.length : '') + "</td>" +
         "<td>" + source + "</td>" +
         '<td><button class="btn btn-secondary btn-sm" data-edit-id="' + idea.id + '">Редактировать</button> ' + publishBtn + "</td>" +
@@ -182,7 +182,23 @@
 
   var dialog = document.getElementById("postEditor");
   var editor = document.getElementById("editBody");
-  var images = [], editingId = null, savedRange = null;
+  var titleEditor = document.getElementById("editTitle");
+  var activeEditor = titleEditor, initialBody;
+  [titleEditor, editor].forEach(function (field) {
+    field.onfocus = function () {
+      if (activeEditor !== field) savedRange = null;
+      activeEditor = field;
+    };
+  });
+  function titleText() { return titleEditor.textContent.trim(); }
+  titleEditor.oninput = function () {
+    document.getElementById("titleCount").textContent = titleText().length + " / 180";
+  };
+  titleEditor.onbeforeinput = function (e) {
+    if (e.inputType === "insertParagraph" || e.inputType === "insertLineBreak") e.preventDefault();
+  };
+  titleEditor.ondrop = function (e) { e.preventDefault(); };
+  var images = [], initialImages, editingId = null, savedRange = null;
   function renderImages() {
     var box = document.getElementById("editImages");
     box.replaceChildren();
@@ -196,11 +212,13 @@
   function openEditor(id) {
     var idea = state.ideas.find(function (i) { return i.id === id; });
     if (!idea) return;
-    editingId = id; images = (idea.images || []).slice(); savedRange = null;
-    document.getElementById("editTitle").value = idea.title;
+    editingId = id; initialImages = idea.images || []; images = initialImages.slice(); savedRange = null;
+    if (idea.titleHtml) titleEditor.innerHTML = idea.titleHtml; else titleEditor.textContent = idea.title;
+    titleEditor.oninput();
     if (idea.richHtml) editor.innerHTML = idea.richHtml; else editor.textContent = idea.topic;
     document.getElementById("editError").textContent = "";
-    renderImages(); dialog.showModal();
+    initialBody = editor.innerHTML;
+    renderImages(); dialog.showModal(); titleEditor.focus();
   }
   async function addImage(file) {
     var error = document.getElementById("editError");
@@ -214,11 +232,11 @@
     } catch (e) { error.textContent = e.message; }
   }
   document.getElementById("editorTools").addEventListener("mousedown", function (e) {
-    if (e.target.closest("button")) { var selection = window.getSelection(); if (selection.rangeCount && editor.contains(selection.anchorNode)) savedRange = selection.getRangeAt(0).cloneRange(); e.preventDefault(); }
+    if (e.target.closest("button")) { var selection = window.getSelection(); if (selection.rangeCount && activeEditor.contains(selection.anchorNode)) savedRange = selection.getRangeAt(0).cloneRange(); e.preventDefault(); }
   });
   function restoreSelection() {
-    editor.focus(); var selection = window.getSelection();
-    if (savedRange && editor.contains(savedRange.commonAncestorContainer)) { selection.removeAllRanges(); selection.addRange(savedRange); }
+    activeEditor.focus(); var selection = window.getSelection();
+    if (savedRange && activeEditor.contains(savedRange.commonAncestorContainer)) { selection.removeAllRanges(); selection.addRange(savedRange); }
   }
   document.querySelectorAll("[data-cmd]").forEach(function (btn) { btn.onclick = function () { restoreSelection(); document.execCommand(btn.dataset.cmd); }; });
   document.getElementById("editEmoji").onclick = function () {
@@ -232,19 +250,30 @@
   document.getElementById("editImage").onclick = function () { document.getElementById("imageFile").click(); };
   document.getElementById("imageFile").onchange = function (e) { addImage(e.target.files[0]); e.target.value = ""; };
   dialog.addEventListener("paste", function (e) {
-    if (!editor.contains(e.target)) return;
+    if (!editor.contains(e.target) && !titleEditor.contains(e.target)) return;
     e.preventDefault();
     var files = Array.from(e.clipboardData.files).filter(function (f) { return f.type.startsWith("image/"); });
     if (files.length) files.forEach(addImage);
-    else if (editor.contains(e.target)) document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+    else {
+      var text = e.clipboardData.getData("text/plain");
+      document.execCommand("insertText", false, titleEditor.contains(e.target) ? text.replace(/[\r\n]+/g, " ") : text);
+    }
   });
   document.getElementById("closeEditor").onclick = function () { dialog.close(); };
   document.getElementById("savePost").onclick = async function () {
     var btn = this, error = document.getElementById("editError"); btn.disabled = true;
     try {
-      var res = await Auth.apiFetch("/content-ideas/" + editingId, { method: "PATCH", body: {
-        title: document.getElementById("editTitle").value, topic: editor.innerText, richHtml: editor.innerHTML, images: images
-      }});
+      if (!titleText() || titleText().length > 180) {
+        titleEditor.focus();
+        throw Error("Введите заголовок длиной от 1 до 180 символов");
+      }
+      var changes = { title: titleText(), titleHtml: titleEditor.innerHTML };
+      if (images.length !== initialImages.length || images.some(function (src, i) { return src !== initialImages[i]; })) changes.images = images;
+      if (editor.innerHTML !== initialBody) {
+        changes.topic = editor.innerText;
+        changes.richHtml = editor.innerHTML;
+      }
+      var res = await Auth.apiFetch("/content-ideas/" + editingId, { method: "PATCH", body: changes });
       var data = await res.json(); if (!res.ok) throw Error(typeof data.error === "string" ? data.error : "Проверьте длину и содержимое поста");
       dialog.close(); await loadIdeas();
     } catch (e) { error.textContent = e.message; } finally { btn.disabled = false; }

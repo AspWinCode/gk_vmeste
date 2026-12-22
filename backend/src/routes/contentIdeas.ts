@@ -27,6 +27,7 @@ contentIdeasRouter.get("/", async (req, res) => {
 const updateSchema = z.object({
   published: z.boolean().optional(),
   title: z.string().trim().min(1).max(180).optional(),
+  titleHtml: z.string().max(8000).optional(),
   topic: z.string().trim().min(1).max(3500).optional(),
   richHtml: z.string().max(20000).optional(),
   images: z.array(z.string().regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/).max(7000000)).max(5).optional(),
@@ -43,17 +44,41 @@ contentIdeasRouter.post("/image", imageUpload.single("image"), (req, res) => {
   res.json({ image: `data:image/${mime};base64,${b.toString("base64")}` });
 });
 
-// PATCH /api/content-ideas/:id — чекбокс "выложили" в таблице контент-плана.
+const titleOptions: sanitizeHtml.IOptions = {
+  allowedTags: ["b", "i", "u", "s", "a"],
+  allowedAttributes: { a: ["href"] }, allowedSchemes: ["https", "http"], allowProtocolRelative: false,
+  transformTags: { strong: "b", em: "i", strike: "s", del: "s" },
+  exclusiveFilter: frame => frame.tag === "a" && !/^https?:\/\//i.test(frame.attribs.href || "") ? "excludeTag" : false,
+};
+
+function telegramText(idea: { title: string; titleHtml: string | null; topic: string; richHtml: string | null }) {
+  const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const body = idea.richHtml ? sanitizeHtml(idea.richHtml.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div)>/gi, "\n"), {
+    allowedTags: ["b", "i", "u", "s", "code", "pre", "a"], allowedAttributes: { a: ["href"] }, allowedSchemes: ["https", "http", "tg"],
+  }).trim() : escape(idea.topic);
+  return (idea.titleHtml || escape(idea.title)) + "\n\n" + body;
+}
+
 contentIdeasRouter.patch("/:id", async (req, res) => {
   const parsed = updateSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
 
+  let titleHtml: string | null | undefined = parsed.data.title === undefined ? undefined : null;
+  if (parsed.data.titleHtml !== undefined) {
+    titleHtml = sanitizeHtml(parsed.data.titleHtml, titleOptions).trim();
+    const plain = sanitizeHtml(titleHtml, { allowedTags: [], allowedAttributes: {} })
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").trim();
+    if (!plain || plain.length > 180 || /[\r\n]/.test(plain)) {
+      return res.status(400).json({ error: "Введите заголовок в одну строку до 180 символов" });
+    }
+    parsed.data.title = plain;
+  }
   const existing = await prisma.contentIdea.findUnique({ where: { id: req.params.id } });
   if (!existing) return res.status(404).json({ error: "Тема не найдена" });
 
   const idea = await prisma.contentIdea.update({
     where: { id: req.params.id },
-    data: { ...parsed.data, richHtml: parsed.data.richHtml === undefined ? undefined : sanitizeHtml(parsed.data.richHtml, {
+    data: { ...parsed.data, titleHtml, richHtml: parsed.data.richHtml === undefined ? undefined : sanitizeHtml(parsed.data.richHtml, {
       allowedTags: ["b", "strong", "i", "em", "u", "s", "strike", "del", "code", "pre", "a", "br", "p", "div"],
       allowedAttributes: { a: ["href"] }, allowedSchemes: ["https", "http", "tg"],
       transformTags: { strong: "b", em: "i", strike: "s", del: "s" },
@@ -87,11 +112,7 @@ contentIdeasRouter.post("/:id/publish-social", async (req, res) => {
           mediaId = await publishInstagram(config, idea.images.map((_, index) => signedImageUrl(id, index)), plain);
         } else {
           const config = integration.config as { botToken: string; channelId: string };
-          const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-          const body = idea.richHtml ? sanitizeHtml(idea.richHtml.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div)>/gi, "\n"), {
-            allowedTags: ["b", "i", "u", "s", "code", "pre", "a"], allowedAttributes: { a: ["href"] }, allowedSchemes: ["https", "http", "tg"],
-          }).trim() : escape(idea.topic);
-          const html = `${escape(idea.title)}\n\n${body}`;
+          const html = telegramText(idea);
           if (plain.length > 4096) throw new Error("Пост превышает лимит Telegram");
           if (idea.images.length) await sendTelegramPhotos(config.botToken, config.channelId, idea.images, html);
           else await sendTelegramMessage(config.botToken, config.channelId, html, true);
@@ -118,15 +139,7 @@ contentIdeasRouter.post("/:id/publish", async (req, res) => {
   if (!integration) return res.status(409).json({ error: "Telegram не подключён — настройте канал в Настройках → Интеграции." });
 
   const config = integration.config as { botToken: string; channelId: string };
-  // Без markdown-разметки намеренно — parse_mode у Telegram валит весь запрос, если в
-  // заголовке/тексте случайно встретится "_"/"*"/другой спецсимвол разметки, который
-  // никто не экранировал; обычный текст работает всегда.
-  const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  // Telegram не поддерживает p/div/br в HTML. Преобразуем их в переносы строк.
-  const body = idea.richHtml ? sanitizeHtml(idea.richHtml.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div)>/gi, "\n"), {
-    allowedTags: ["b", "i", "u", "s", "code", "pre", "a"], allowedAttributes: { a: ["href"] }, allowedSchemes: ["https", "http", "tg"],
-  }).trim() : escape(idea.topic);
-  const text = `${escape(idea.title)}\n\n${body}`;
+  const text = telegramText(idea);
   if ((idea.title + "\n\n" + idea.topic).length > 4096) return res.status(400).json({ error: "Пост превышает лимит Telegram" });
   try {
     if (idea.images.length) await sendTelegramPhotos(config.botToken, config.channelId, idea.images, text);

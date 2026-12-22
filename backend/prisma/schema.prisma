@@ -175,6 +175,7 @@ model ContentIdea {
   id        String   @id @default(cuid())
   title     String
   topic     String // готовый текст поста; имя поля сохранено для совместимости
+  titleHtml String?
   richHtml  String?
   images    String[] @default([])
   publication Json @default("{}")

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=title1">
 </head>
 <body>
   <div class="app">
@@ -99,7 +99,6 @@
   </dialog>
   <dialog id="postEditor" class="panel post-editor">
     <h2>Редактирование поста</h2>
-    <label>Заголовок <input class="input" id="editTitle" maxlength="180" /></label>
     <div class="editor-tools" id="editorTools">
       <button type="button" data-cmd="bold"><b>Ж</b></button>
       <button type="button" data-cmd="italic"><i>К</i></button>
@@ -110,6 +109,9 @@
       <button type="button" id="editImage">Добавить фото</button>
       <input type="file" id="imageFile" accept="image/png,image/jpeg,image/webp" hidden />
     </div>
+    <div id="titleLabel">Заголовок <span class="footer-note" id="titleCount"></span></div>
+    <div id="editTitle" contenteditable="true" role="textbox" aria-labelledby="titleLabel" class="edit-body edit-title"></div>
+    <div>Текст поста</div>
     <div id="editBody" contenteditable="true" role="textbox" aria-label="Текст поста" class="edit-body"></div>
     <p class="footer-note">Можно вставить картинку через Ctrl+V. До 5 фото по 5 МБ.</p>
     <div id="editImages" class="edit-images"></div>
@@ -122,6 +124,6 @@
   <script src="auth.js"></script>
   <script>Auth.requireAuth();</script>
   <script src="app.js"></script>
-  <script src="smm.js"></script>
+  <script src="smm.js?v=title1"></script>
 </body>
 </html>
