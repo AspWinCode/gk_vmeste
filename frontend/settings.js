@@ -329,5 +329,38 @@
   loadContacts();
   loadTranscripts();
   loadIntegrations();
+  if (new URLSearchParams(location.search).get("instagram") === "ALEXANDER") {
+    document.getElementById("instagramAuthor").value = "ALEXANDER";
+  }
   loadInstagram();
+  function field(id) { return document.getElementById("vk" + id); }
+  var vk;
+  async function vkRequest(action, body) {
+    try {
+      var response = await Auth.apiFetch("/integrations/vk/" + action, body ? {method:"POST",body:body} : {});
+      var data = await response.json();
+      if (!response.ok) throw Error(data.error || "Проверьте настройки ВК");
+      vk = data;
+      field("Status").textContent = (vk.owner ? "Стена vk.com/wall" + vk.owner : "ВК не подключён") +
+        " · В очереди — " + vk.remaining + (vk.enabled ? " · Включено" : " · На паузе") +
+        (vk.head && vk.head.error ? " · " + vk.head.error + ". Остановите очередь и проверьте стену." :
+         vk.next > Date.now() ? " · Следующий пост не раньше " + new Date(vk.next).toLocaleString() : "");
+      field("Toggle").hidden = !vk.owner;
+      field("Toggle").textContent = vk.enabled ? "Приостановить" : "Запустить";
+      field("Retry").hidden = field("Sent").hidden = vk.enabled || !vk.head || vk.head.state !== "blocked";
+      if (vk.owner) field("Owner").value = vk.owner;
+    } catch (e) { field("Status").textContent = "Не удалось обновить настройки ВК. " + e.message; }
+  }
+  field("Form").onsubmit = function(e) {
+    e.preventDefault();
+    vkRequest("config",{owner:Number(field("Owner").value),token:field("Token").value.trim()});
+    field("Token").value = "";
+  };
+  field("Toggle").onclick = function() {
+    if (vk.enabled || confirm("Запустить публикацию текстов Аркадия на vk.com/wall" + vk.owner + " каждые 48 часов?"))
+      vkRequest("control",{owner:vk.owner,enabled:!vk.enabled});
+  };
+  field("Retry").onclick = function() { vkRequest("resolve",{id:vk.head.id,sent:false}); };
+  field("Sent").onclick = function() { vkRequest("resolve",{id:vk.head.id,sent:true}); };
+  vkRequest("status");
 })();

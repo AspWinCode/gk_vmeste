@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+<style>button[hidden]{display:none!important}</style>
 </head>
 <body>
   <div class="app">
@@ -142,6 +143,17 @@
             <div id="instagramError" role="alert" class="footer-note"></div>
           </form>
           <p class="footer-note">Нужен профессиональный аккаунт и токен Instagram Login с разрешениями instagram_business_basic и instagram_business_content_publishing.</p>
+        <h3>ВК Аркадия · каждые 48 часов</h3>
+          <p>Сначала архив по порядку, затем новые тексты из Telegram. Без фотографий. Первый пост выйдет в течение минуты после запуска, если с последнего прошло 48 часов.</p>
+          <form id="vkForm" class="form-grid">
+            <label>ID стены (для сообщества со знаком минус)<input class="input" type="number" id="vkOwner" required></label>
+            <label>Токен ВК с правом публикации на стене<input class="input" type="password" id="vkToken" autocomplete="off" required></label>
+            <button class="btn btn-secondary">Проверить и сохранить без запуска</button>
+          </form>
+          <p id="vkStatus" role="status"></p>
+          <button class="btn btn-primary" id="vkToggle" hidden></button>
+          <button class="btn btn-secondary" id="vkRetry" hidden>На стене нет поста, вернуть в очередь</button>
+          <button class="btn btn-secondary" id="vkSent" hidden>Пост уже на стене</button>
         </section>
 
         <section class="panel section">
@@ -190,6 +202,6 @@
   <script src="auth.js"></script>
   <script>Auth.requireAuth();</script>
   <script src="app.js"></script>
-  <script src="settings.js"></script>
+  <script src="settings.js?v=vk1"></script>
 </body>
 </html>

@@ -89,3 +89,47 @@ integrationsRouter.delete("/:type", async (req, res) => {
   await prisma.integration.deleteMany({ where: { type: req.params.type.toUpperCase() } });
   res.status(204).end();
 });
+
+import { vkCall, vkStatus, VkConfig } from "../services/vk";
+
+// Only the original workspace owner or an administrator can enable archive export.
+integrationsRouter.use("/vk", async (req,res,next) => {
+  const owner = await prisma.user.findFirst({orderBy:[{createdAt:"asc"},{id:"asc"}],select:{id:true}});
+  if (req.auth?.role !== "ADMIN" && owner?.id !== req.auth?.userId)
+    return res.status(403).json({error:"Доступно владельцу системы"});
+  next();
+});
+integrationsRouter.get("/vk/status", async (_req,res) => res.json(await vkStatus()));
+integrationsRouter.post("/vk/config", async (req,res) => {
+  const input = z.object({owner:z.number().int().safe().refine(n=>n!==0),token:z.string().trim().min(15)}).safeParse(req.body);
+  if (!input.success) return res.status(400).json({error:"Проверьте ID стены и токен"});
+  const config = {...input.data,enabled:false};
+  try {
+    await vkCall(config,"wall.get",{owner_id:String(config.owner),count:"1"});
+  } catch {
+    return res.status(400).json({error:"Не удалось прочитать стену ВК. Проверьте ID и доступ токена."});
+  }
+  const status = await vkStatus();
+  if (status.enabled || status.head?.state==="sending" || (status.owner && status.owner!==config.owner))
+    return res.status(409).json({error:"Сначала остановите очередь. Перенос очереди на другую стену запрещён."});
+  const type="VK_ARKADY";
+  await prisma.integration.upsert({where:{type},create:{type,config},update:{config}});
+  res.json(await vkStatus());
+});
+integrationsRouter.post("/vk/control", async (req,res) => {
+  const row=await prisma.integration.findUnique({where:{type:"VK_ARKADY"}});
+  if (!row) return res.status(400).json({error:"Подключите ВК"});
+  const config=row.config as VkConfig;
+  if (req.body.owner!==config.owner || typeof req.body.enabled!=="boolean") return res.sendStatus(409);
+  await prisma.integration.update({where:{id:row.id},data:{config:{...config,enabled:req.body.enabled}}});
+  res.json(await vkStatus());
+});
+integrationsRouter.post("/vk/resolve", async (req,res) => {
+  const status=await vkStatus();
+  if (status.enabled || status.head?.state!=="blocked" || status.head.id!==req.body.id ||
+      typeof req.body.sent!=="boolean") return res.sendStatus(409);
+  await prisma.vkQueue.updateMany({where:{id:status.head.id,state:"blocked"},data:{
+    state:req.body.sent?"sent":"pending",sentAt:req.body.sent?new Date():null,error:null
+  }});
+  res.json(await vkStatus());
+});

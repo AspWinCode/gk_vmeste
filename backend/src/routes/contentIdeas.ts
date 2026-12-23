@@ -153,6 +153,8 @@ contentIdeasRouter.post("/:id/publish", async (req, res) => {
     return res.status(502).json({ error: "Не удалось отправить в Telegram: " + (err instanceof Error ? err.message : String(err)) });
   }
 
-  const updated = await prisma.contentIdea.update({ where: { id: idea.id }, data: { published: true } });
+  const updated = await prisma.contentIdea.update({ where: { id: idea.id }, data: {
+    published: true, publication: { ...(idea.publication as Record<string, {sent:boolean}>), telegram: {sent:true} }
+  } });
   res.json(updated);
 });

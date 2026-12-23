@@ -361,3 +361,14 @@ model StyleArchive {
   @@id([author, messageId])
   @@unique([author, digest])
 }
+
+model VkQueue {
+  id Int @id @default(autoincrement())
+  source String @unique
+  message String
+  state String @default("pending")
+  claimedAt DateTime?
+  sentAt DateTime?
+  postId String?
+  error String?
+}

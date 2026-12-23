@@ -5,6 +5,9 @@
   function integrationType() { return state.author === "ARKADY" ? "TELEGRAM" : "TELEGRAM_ALEXANDER"; }
   function setAuthor(author) {
     state.author = author;
+    var connect = document.getElementById("socialSettings");
+    connect.href = author === "ALEXANDER" ? "settings.html?instagram=ALEXANDER#instagramForm" : "settings.html#vkForm";
+    connect.textContent = author === "ALEXANDER" ? "Подключить Instagram Александра" : "Настроить автопубликацию в ВК";
     state.telegramConnected = false;
     state.instagramConnected = false;
     document.getElementById("smmTitle").textContent = "СММщик " + (author === "ARKADY" ? "Аркадия" : "Александра");
@@ -38,7 +41,7 @@
       if (!res.ok) return;
       var integrations = await res.json();
       if (state.author === requestedAuthor) {
-        state.telegramConnected = integrations.some(function (i) { return i.type === integrationType(); });
+        state.telegramConnected = requestedAuthor !== "ALEXANDER" && integrations.some(function (i) { return i.type === integrationType(); });
         state.instagramConnected = integrations.some(function (i) { return i.type === (state.author === "ALEXANDER" ? "INSTAGRAM_ALEXANDER" : "INSTAGRAM"); });
       }
     } catch (e) {}
@@ -153,6 +156,7 @@
     socialIdea = idea;
     var sent = idea.publication || {};
     var tg = document.getElementById("publishTelegram"), ig = document.getElementById("publishInstagram");
+    tg.closest("p").hidden = state.author === "ALEXANDER";
     tg.disabled = !state.telegramConnected || !!(sent.telegram && sent.telegram.sent);
     ig.disabled = !state.instagramConnected || !!(sent.instagram && sent.instagram.sent) || !idea.images.length;
     tg.checked = !tg.disabled; ig.checked = !ig.disabled;

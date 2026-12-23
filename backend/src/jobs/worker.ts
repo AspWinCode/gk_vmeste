@@ -121,3 +121,8 @@ worker.on("failed", (job, err) => {
 });
 
 console.log("[worker] transcription worker started");
+
+import { publishNextVk } from "../services/vk";
+setInterval(() => {
+  publishNextVk().catch(() => console.error("[vk] Ошибка обработки очереди"));
+}, 60000);
