@@ -350,3 +350,14 @@ model FinancialActual {
 
   @@index([projectId, periodLabel])
 }
+
+model StyleArchive {
+  author    String
+  messageId Int
+  title     String
+  topic     String
+  digest    String
+
+  @@id([author, messageId])
+  @@unique([author, digest])
+}

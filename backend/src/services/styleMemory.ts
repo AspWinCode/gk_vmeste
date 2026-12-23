@@ -5,9 +5,38 @@ type Sample = {
   original: { title: string; topic: string } | null;
 };
 
-export async function styleMemory(author: string) {
+function terms(text: string) {
+  return new Set((text.toLowerCase().replace(/ё/g, "е").match(/[а-яa-z]{4,}|\bai\b|(?<![а-я])ии(?![а-я])/gu) || [])
+    .map(word => word.slice(0, 6)));
+}
+
+// Редкие совпадения важнее общих слов. Заголовок имеет больший вес.
+function rank(samples: Sample[], transcript: string) {
+  const query = terms(transcript);
+  const counts = new Map<string, number>();
+  const docs = samples.map(sample => {
+    const words = terms(sample.title + " " + sample.topic);
+    for (const word of words) counts.set(word, (counts.get(word) || 0) + 1);
+    return { sample, words, title: terms(sample.title) };
+  });
+  return docs.map(({sample, words, title}) => {
+    let score = 0;
+    for (const word of words) {
+      if (!query.has(word)) continue;
+      const weight = Math.log((samples.length + 1) / counts.get(word)!);
+      score += weight * weight * (title.has(word) ? 3 : 1);
+    }
+    return {sample, score: score / Math.sqrt(15 + words.size)};
+  }).sort((a,b) => b.score - a.score).map(d => d.sample);
+}
+
+function excerpt(text: string) {
+  return text.length <= 1500 ? text : text.slice(0, 1030) + " […] " + text.slice(-450);
+}
+
+export async function styleMemory(author: string, transcript = "") {
   // Один голос на пост независимо от числа промежуточных сохранений.
-  const rows = await prisma.$queryRaw<Sample[]>`
+  const local = await prisma.$queryRaw<Sample[]>`
     SELECT c.title, c.topic, c.published, r.edits, first_edit."before" AS original
     FROM "ContentIdea" c
     CROSS JOIN LATERAL (
@@ -18,23 +47,42 @@ export async function styleMemory(author: string) {
     WHERE c.author = ${author}
       AND (r.edits > 0 OR c.published OR c."richHtml" IS NOT NULL)
     ORDER BY r.last_id DESC NULLS LAST, c."createdAt" DESC, c.id DESC`;
-  const changed = rows.filter(r => r.original &&
+  const archive = await prisma.styleArchive.findMany({
+    where: { author }, select: { title: true, topic: true }, orderBy: { messageId: "desc" },
+  });
+  const key = (r: {title:string; topic:string}) => (r.title + " " + r.topic).toLowerCase().replace(/\s+/g," ").trim();
+  const known = new Set(local.map(key));
+  const history: Sample[] = archive.filter(r => !known.has(key(r)))
+    .map(r => ({ ...r, published: true, edits: 0, original: null }));
+  const rows = [...local, ...history];
+  const changed = local.filter(r => r.original &&
     (r.original.title !== r.title || r.original.topic !== r.topic));
   const stats = {
     revisions: rows.reduce((n, r) => n + r.edits, 0),
     rewritten: changed.length,
     shorter: changed.filter(r => r.topic.length < r.original!.topic.length).length,
     titles: changed.filter(r => r.title !== r.original!.title).length,
-    samples: rows.length,
+    samples: rows.length, archive: history.length, local: local.length,
   };
   const average = (fn: (r: Sample) => number) =>
     Math.round(rows.reduce((sum, r) => sum + fn(r), 0) / rows.length);
-  const examples = [...changed, ...rows.filter(r => !r.original)]
-    .slice(0, 5).map(r => ({
-      published: r.published,
-      before: r.original && { title: r.original.title, text: r.original.topic.slice(0, 850) },
-      after: { title: r.title, text: r.topic.slice(0, 1000) },
-    }));
+  const selected = new Set<Sample>();
+  if (transcript) {
+    const ranked = rank(rows, transcript);
+    // Даже при большом архиве сохраняем место для недавней редакторской обратной связи.
+    for (const r of changed.slice(0, 2)) selected.add(r);
+    for (const r of ranked.filter(r => history.includes(r)).slice(0, 2)) selected.add(r);
+    for (const r of ranked) {
+      if (selected.size >= 5) break;
+      selected.add(r);
+    }
+  }
+  const examples = Array.from(selected, r => ({
+    source: history.includes(r) ? "archive" : "editor",
+    published: r.published,
+    before: r.original && { title: r.original.title, text: excerpt(r.original.topic) },
+    after: { title: r.title, text: excerpt(r.topic) },
+  }));
   return { stats, memory: rows.length ? {
     ...stats, averageTitleLength: average(r => r.title.length),
     averageTextLength: average(r => r.topic.length),

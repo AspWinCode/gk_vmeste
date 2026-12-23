@@ -55,7 +55,7 @@
       var stats = JSON.parse(res.headers.get("X-Style-Stats") || "null");
       var note = document.getElementById("styleStats");
       if (note) note.textContent = !stats ? "" : !stats.samples ? "Память стиля начнёт пополняться после первой правки или публикации." :
-        "Постов в памяти — " + stats.samples + ". Сохранённых правок — " + stats.revisions +
+        "Постов в памяти — " + stats.samples + " (архив Telegram — " + (stats.archive || 0) + ", из системы — " + (stats.local ?? stats.samples) + "). Сохранённых правок — " + stats.revisions +
         ". Изменено заголовков — " + stats.titles + ". Сокращено текстов — " + stats.shorter + ".";
       showApiWarning(false);
     } catch (e) {
