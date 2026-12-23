@@ -1,3 +1,4 @@
+import { styleMemory } from "../services/styleMemory";
 import { Router } from "express";
 import { z } from "zod";
 import multer from "multer";
@@ -21,6 +22,10 @@ contentIdeasRouter.get("/", async (req, res) => {
     orderBy: { createdAt: "desc" },
     include: { job: { select: { id: true, audioFileName: true, subject: true, createdAt: true } } },
   });
+  if (author) {
+    const style = await styleMemory(author).catch(() => null);
+    if (style) res.set("X-Style-Stats", JSON.stringify(style.stats));
+  }
   res.json(ideas);
 });
 

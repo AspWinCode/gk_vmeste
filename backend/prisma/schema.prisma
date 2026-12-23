@@ -171,7 +171,19 @@ model TranscriptionJob {
 // встречи (см. generateContentIdeas в claude.ts). Отдельная модель, а не поле на
 // TranscriptionJob — с одной расшифровки обычно выходит несколько тем, и у каждой
 // свой независимый статус "выложено".
+model PostRevision {
+  id        Int @id @default(autoincrement())
+  ideaId    String
+  idea      ContentIdea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+  before    Json
+  after     Json
+  createdAt DateTime @default(now())
+
+  @@index([ideaId, id])
+}
+
 model ContentIdea {
+  revisions PostRevision[]
   id        String   @id @default(cuid())
   title     String
   topic     String // готовый текст поста; имя поля сохранено для совместимости

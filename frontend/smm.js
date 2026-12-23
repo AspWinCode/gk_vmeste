@@ -10,6 +10,7 @@
     document.getElementById("smmTitle").textContent = "СММщик " + (author === "ARKADY" ? "Аркадия" : "Александра");
     document.querySelectorAll("#authorFilters .filter").forEach(function (b) { b.classList.toggle("active", b.dataset.author === author); });
     history.replaceState(null, "", "smm.html?author=" + author);
+    if (document.getElementById("styleStats")) document.getElementById("styleStats").textContent = "";
     state.ideas = [];
     document.getElementById("ideasTableBody").innerHTML = '<tr><td colspan="5" class="footer-note">Загрузка...</td></tr>';
     loadTelegramStatus().then(loadIdeas);
@@ -51,6 +52,11 @@
       var ideas = await res.json();
       if (requestedAuthor !== state.author) return;
       state.ideas = ideas;
+      var stats = JSON.parse(res.headers.get("X-Style-Stats") || "null");
+      var note = document.getElementById("styleStats");
+      if (note) note.textContent = !stats ? "" : !stats.samples ? "Память стиля начнёт пополняться после первой правки или публикации." :
+        "Постов в памяти — " + stats.samples + ". Сохранённых правок — " + stats.revisions +
+        ". Изменено заголовков — " + stats.titles + ". Сокращено текстов — " + stats.shorter + ".";
       showApiWarning(false);
     } catch (e) {
       if (requestedAuthor !== state.author) return;
@@ -183,7 +189,7 @@
   var dialog = document.getElementById("postEditor");
   var editor = document.getElementById("editBody");
   var titleEditor = document.getElementById("editTitle");
-  var activeEditor = titleEditor, initialBody;
+  var activeEditor = titleEditor, initialBody, initialTitle;
   [titleEditor, editor].forEach(function (field) {
     field.onfocus = function () {
       if (activeEditor !== field) savedRange = null;
@@ -217,6 +223,7 @@
     titleEditor.oninput();
     if (idea.richHtml) editor.innerHTML = idea.richHtml; else editor.textContent = idea.topic;
     document.getElementById("editError").textContent = "";
+    initialTitle = titleEditor.innerHTML;
     initialBody = editor.innerHTML;
     renderImages(); dialog.showModal(); titleEditor.focus();
   }
@@ -267,7 +274,8 @@
         titleEditor.focus();
         throw Error("Введите заголовок длиной от 1 до 180 символов");
       }
-      var changes = { title: titleText(), titleHtml: titleEditor.innerHTML };
+      var changes = {};
+      if (titleEditor.innerHTML !== initialTitle) { changes.title = titleText(); changes.titleHtml = titleEditor.innerHTML; }
       if (images.length !== initialImages.length || images.some(function (src, i) { return src !== initialImages[i]; })) changes.images = images;
       if (editor.innerHTML !== initialBody) {
         changes.topic = editor.innerText;
