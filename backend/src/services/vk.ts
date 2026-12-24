@@ -1,13 +1,14 @@
 import { prisma } from "../lib/prisma";
 
+export const ARKADY_VK_ID = 750872006;
 export type VkConfig = { owner: number; token: string; enabled: boolean };
 const interval = 48 * 3600000;
-export async function vkCall(config: VkConfig, method: string, params: Record<string,string>) {
+export async function vkCall<T = { post_id?: number; count?: number }>(config: VkConfig, method: string, params: Record<string,string>) {
   const response = await fetch("https://api.vk.com/method/" + method, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(25000),
     body: new URLSearchParams({ ...params, access_token: config.token, v: "5.199" }),
   });
-  const result = await response.json() as { response?: { post_id?: number; count?: number }; error?: { error_code: number } };
+  const result = await response.json() as { response?: T; error?: { error_code: number } };
   if (!response.ok || !result.response) throw new Error("VK API " + (result.error?.error_code || response.status));
   return result.response;
 }
@@ -29,7 +30,7 @@ export async function vkStatus() {
 export async function publishNextVk() {
   const integration = await prisma.integration.findUnique({where:{type:"VK_ARKADY"}});
   const config = integration?.config as VkConfig | undefined;
-  if (!config?.enabled) return;
+  if (!config?.enabled || config.owner !== ARKADY_VK_ID) return;
   // Atomic claim across workers. An ambiguous response blocks subsequent posts.
   const [item] = await prisma.$queryRaw<{id:number; message:string}[]>`
     UPDATE "VkQueue" SET state='sending', "claimedAt"=now() AT TIME ZONE 'UTC'

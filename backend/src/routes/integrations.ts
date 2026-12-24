@@ -90,7 +90,7 @@ integrationsRouter.delete("/:type", async (req, res) => {
   res.status(204).end();
 });
 
-import { vkCall, vkStatus, VkConfig } from "../services/vk";
+import { ARKADY_VK_ID, vkCall, vkStatus, VkConfig } from "../services/vk";
 
 // Only the original workspace owner or an administrator can enable archive export.
 integrationsRouter.use("/vk", async (req,res,next) => {
@@ -101,13 +101,16 @@ integrationsRouter.use("/vk", async (req,res,next) => {
 });
 integrationsRouter.get("/vk/status", async (_req,res) => res.json(await vkStatus()));
 integrationsRouter.post("/vk/config", async (req,res) => {
-  const input = z.object({owner:z.number().int().safe().refine(n=>n!==0),token:z.string().trim().min(15)}).safeParse(req.body);
+  const input = z.object({owner:z.literal(ARKADY_VK_ID),token:z.string().trim().min(15)}).safeParse(req.body);
   if (!input.success) return res.status(400).json({error:"Проверьте ID стены и токен"});
   const config = {...input.data,enabled:false};
   try {
+    const me = await vkCall<{id:number}[]>(config,"users.get",{});
+    if (!Array.isArray(me) || me.length !== 1 || me[0].id !== ARKADY_VK_ID)
+      return res.status(400).json({error:"Нужен пользовательский ключ личной страницы Аркадия (id750872006)"});
     await vkCall(config,"wall.get",{owner_id:String(config.owner),count:"1"});
   } catch {
-    return res.status(400).json({error:"Не удалось прочитать стену ВК. Проверьте ID и доступ токена."});
+    return res.status(400).json({error:"Не удалось проверить профиль и стену Аркадия. Проверьте пользовательский ключ ВК."});
   }
   const status = await vkStatus();
   if (status.enabled || status.head?.state==="sending" || (status.owner && status.owner!==config.owner))
@@ -120,7 +123,7 @@ integrationsRouter.post("/vk/control", async (req,res) => {
   const row=await prisma.integration.findUnique({where:{type:"VK_ARKADY"}});
   if (!row) return res.status(400).json({error:"Подключите ВК"});
   const config=row.config as VkConfig;
-  if (req.body.owner!==config.owner || typeof req.body.enabled!=="boolean") return res.sendStatus(409);
+  if (config.owner!==ARKADY_VK_ID || req.body.owner!==config.owner || typeof req.body.enabled!=="boolean") return res.sendStatus(409);
   await prisma.integration.update({where:{id:row.id},data:{config:{...config,enabled:req.body.enabled}}});
   res.json(await vkStatus());
 });

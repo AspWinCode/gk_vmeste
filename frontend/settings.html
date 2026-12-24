@@ -146,10 +146,11 @@
         <h3>ВК Аркадия · каждые 48 часов</h3>
           <p>Сначала архив по порядку, затем новые тексты из Telegram. Без фотографий. Первый пост выйдет в течение минуты после запуска, если с последнего прошло 48 часов.</p>
           <form id="vkForm" class="form-grid">
-            <label>ID стены (для сообщества со знаком минус)<input class="input" type="number" id="vkOwner" required></label>
-            <label>Токен ВК с правом публикации на стене<input class="input" type="password" id="vkToken" autocomplete="off" required></label>
-            <button class="btn btn-secondary">Проверить и сохранить без запуска</button>
+            <label><a href="https://vk.ru/id750872006" target="_blank" rel="noopener">Личная страница Аркадия ↗</a><input class="input" type="number" id="vkOwner" value="750872006" readonly></label>
+            <label>Пользовательский ключ Аркадия с правом публикации на стене<input class="input" type="password" id="vkToken" autocomplete="off" required></label>
+            <button class="btn btn-secondary">Проверить профиль и сохранить без запуска</button>
           </form>
+          <p class="footer-note">Проверяем владельца ключа и чтение стены. Право публикации подтвердится при первой отправке.</p>
           <p id="vkStatus" role="status"></p>
           <button class="btn btn-primary" id="vkToggle" hidden></button>
           <button class="btn btn-secondary" id="vkRetry" hidden>На стене нет поста, вернуть в очередь</button>
